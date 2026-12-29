@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>자전거 연결 확인</title>
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#e6f6ff;color:#3a2a1a;font:18px/1.55 system-ui,-apple-system,sans-serif;word-break:keep-all}
+main{max-width:520px;margin:0 auto;padding:20px 16px calc(env(safe-area-inset-bottom) + 40px)}
+h1{margin:0 0 4px;font-size:28px;line-height:1.25}
+h2{margin:0 0 6px;font-size:21px}
+p,ol{margin:6px 0}ol{padding-left:24px}
+.card{background:#fff;border-radius:20px;padding:16px;margin-top:14px}
+.card.warn{background:#fff3cf}
+.hide{display:none!important}
+button{width:100%;min-height:58px;margin-top:10px;border:0;border-radius:16px;background:#d92f63;color:#fff;font:inherit;font-weight:700;font-size:20px;cursor:pointer}
+button.sub{background:#ece5dd;color:#3a2a1a;font-size:18px;min-height:50px}
+button:disabled{background:#c9c2bb;color:#4a423a;cursor:default}
+button:focus-visible,textarea:focus-visible{outline:4px solid #2b7bff;outline-offset:2px}
+.small{font-size:15px;color:#6a5a4a}
+#phase{font-size:28px;font-weight:700;text-align:center;line-height:1.3}
+#left{font-size:52px;font-weight:700;text-align:center;line-height:1.1;color:#d92f63;font-variant-numeric:tabular-nums}
+.vals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;text-align:center}
+.vals div{background:#eef8ff;border-radius:14px;padding:8px 4px;font-size:15px}
+.vals b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+textarea{width:100%;height:190px;margin-top:10px;border:2px solid #d8cfc6;border-radius:12px;padding:10px;font:16px/1.4 ui-monospace,Menlo,monospace;color:#3a2a1a;background:#fff}
+</style>
+</head>
+<body>
+<main>
+  <h1>자전거 연결 확인</h1>
+  <p>25센트 라이드가 "삐약 붕붕 달리기" 게임과 연결될 수 있는지 알아보는 페이지예요. 1분이면 끝나요.</p>
+
+  <section class="card warn hide" id="noBt">
+    <h2>여기서는 자전거를 찾을 수 없어요</h2>
+    <p id="noBtTxt"></p>
+    <button class="sub" id="copyUrl" type="button">이 페이지 주소 복사</button>
+  </section>
+
+  <section class="card" id="prep">
+    <h2>1. 자전거 연결</h2>
+    <ol>
+      <li>25센트 라이드 앱을 완전히 닫아요.</li>
+      <li>페달을 몇 번 돌려 자전거를 깨워요.</li>
+      <li>아래 버튼을 누르고 목록에서 자전거를 골라요.</li>
+    </ol>
+    <button id="connect" type="button">자전거 연결</button>
+    <p id="status" role="status"></p>
+  </section>
+
+  <section class="card hide" id="ride">
+    <h2>2. 페달 밟기</h2>
+    <div id="before">
+      <p>안내가 바뀔 때마다 그대로 따라 해요. 안장에 앉아서 준비되면 눌러 주세요.</p>
+      <button id="go" type="button">시작</button>
+    </div>
+    <div id="during" class="hide"><div id="phase" aria-live="assertive"></div><div id="left"></div></div>
+    <div class="vals"><div>속도<b id="vS">-</b>km/h</div><div>페달<b id="vC">-</b>회/분</div><div>힘<b id="vP">-</b>W</div></div>
+  </section>
+
+  <section class="card hide" id="done">
+    <h2 id="verdict"></h2>
+    <p id="verdictTxt"></p>
+    <h2>3. 결과 보내기</h2>
+    <p>아래 버튼을 누르고 카톡에 붙여 넣어 보내 주세요.</p>
+    <button id="copy" type="button">결과 복사</button>
+    <p id="copied" role="status"></p>
+    <textarea id="out" readonly aria-label="확인 결과"></textarea>
+    <button class="sub" id="again" type="button">처음부터 다시</button>
+  </section>
+
+  <p class="small">자전거가 보내는 신호를 읽기만 해요. 자전거 설정은 바꾸지 않아요. 결과는 어디에도 저절로 보내지 않고, 복사해서 보낼 때만 전달돼요. 결과에는 자전거 이름과 신호, 쓰는 브라우저 종류가 들어가요.</p>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const show=(i,on)=>$(i).classList.toggle('hide',!on);
+const full=n=>'0000'+n.toString(16).padStart(4,'0')+'-0000-1000-8000-00805f9b34fb';
+const short=u=>/^0000[0-9a-f]{4}-0000-1000-8000-00805f9b34fb$/.test(u)?u.slice(4,8):u;
+const NAMES={'1826':'운동기구(FTMS)','1816':'속도·페달(CSC)','1818':'힘(CPS)','180d':'심박','180a':'기기 정보','180f':'배터리','2ad2':'실내자전거 값','2a5b':'속도·페달 값','2a63':'힘 값','2acc':'지원 기능','2ad9':'제어','2ada':'상태'};
+/* 웹에서는 미리 적어 둔 서비스만 볼 수 있어서, 운동기구에 흔한 것을 넉넉히 적어 둔다 */
+const SERVICES=[0x1826,0x1816,0x1818,0x180d,0x180a,0x180f,0xfff0,0xffe0,0xff00,0xffb0,0xffc0,0xffd0,0xffe5,0xfee0,0xfee7,0xae00,0xae30,0xfe00].map(full).concat([
+  '6e400001-b5a3-f393-e0a9-e50e24dcca9e','49535343-fe7d-4ae5-8fa9-9fafd205e455','0bf669f1-45f2-11e7-9598-0800200c9a66','6a4e2401-667b-11e3-949a-0800200c9a66','a026ee01-0a7d-4ab3-97fa-f1500f9feb8b','a026ee0b-0a7d-4ab3-97fa-f1500f9feb8b']);
+const INFO={'2a29':'만든 곳','2a24':'모델','2a26':'펌웨어','2a27':'하드웨어'};
+const PHASES=[['stop','페달을 멈추고 기다려요',8],['slow','천천히 밟아요',15],['fast','빠르게 밟아요!',15]];
+const KO={ready:'시작 전',stop:'멈춤',slow:'천천히',fast:'빠르게'};
+
+let dev=null,phase='ready',chars=[],info=[],errs=[],vals={},prev={},run=0,found=[],lost=false;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const limit=(p,ms)=>{let k;return Promise.race([p,new Promise((_,n)=>{k=setTimeout(()=>n(new Error('시간 초과')),ms)})]).finally(()=>clearTimeout(k))};
+const say=m=>{$('status').textContent=m};
+const hex=v=>Array.from(new Uint8Array(v.buffer,v.byteOffset,v.byteLength),b=>b.toString(16).padStart(2,'0')).join(' ');
+
+function put(k,v){
+  if(!Number.isFinite(v))return;
+  ((vals[phase]=vals[phase]||{})[k]=vals[phase][k]||[]).push(v);
+  $({speed:'vS',cad:'vC',power:'vP'}[k]).textContent=k==='speed'?v.toFixed(1):Math.round(v);
+}
+/* 누적 회전수 → 분당 회전수. 새 회전이 2.5초 없으면 멈춘 것으로 본다 */
+function crank(key,rev,time){
+  const now=performance.now(),p=prev[key];
+  if(!p){prev[key]={rev,time,at:now};return}
+  const dr=(rev-p.rev)&0xffff,dt=((time-p.time)&0xffff)/1024;
+  if(dr&&dt){prev[key]={rev,time,at:now};if(dr<50)put('cad',dr/dt*60)}
+  else if(now-p.at>2500)put('cad',0);
+}
+function parse(id,v){
+  if(id==='2ad2'){
+    const f=v.getUint16(0,true);let o=2;
+    if(!(f&1)){put('speed',v.getUint16(o,true)/100);o+=2}
+    if(f&2)o+=2;
+    if(f&4){put('cad',v.getUint16(o,true)/2);o+=2}
+    if(f&8)o+=2;if(f&16)o+=3;if(f&32)o+=2;
+    if(f&64)put('power',v.getInt16(o,true));
+  }else if(id==='2a5b'){
+    const f=v.getUint8(0);let o=1;if(f&1)o+=6;
+    if(f&2)crank('csc',v.getUint16(o,true),v.getUint16(o+2,true));
+  }else if(id==='2a63'){
+    const f=v.getUint16(0,true);put('power',v.getInt16(2,true));let o=4;
+    if(f&1)o+=1;if(f&4)o+=2;if(f&16)o+=6;
+    if(f&32)crank('cps',v.getUint16(o,true),v.getUint16(o+2,true));
+  }
+}
+function onData(c,v){
+  const b=c.by[phase]=c.by[phase]||{n:0,s:[],at:-9e9},now=performance.now();b.n++;
+  if(now-b.at>2000){b.at=now;b.s.push(hex(v));if(b.s.length>6)b.s.shift()}
+  c.seen.add(hex(v));if(c.seen.size>200)c.seen=new Set([...c.seen].slice(-50)),c.many=true;
+  try{parse(c.id,v)}catch(e){if(!c.bad){c.bad=true;errs.push(c.id+' 읽기 오류: '+e.message)}}
+}
+
+async function scan(server){
+  let list=[];
+  try{list=await limit(server.getPrimaryServices(),12000)}catch(e){errs.push('서비스 목록: '+e.message)}
+  if(!list.length)for(const u of SERVICES){if(!server.connected)break;try{list.push(await limit(server.getPrimaryService(u),3000))}catch(e){}}
+  for(const s of list){
+    const sid=short(s.uuid);found.push(sid);let cs=[];
+    try{cs=await limit(s.getCharacteristics(),8000)}catch(e){errs.push(sid+' 항목: '+e.message)}
+    for(const ch of cs){
+      const id=short(ch.uuid),pr=ch.properties,c={sid,id,ch,by:{},seen:new Set(),props:['read','notify','indicate','write','writeWithoutResponse'].filter(k=>pr[k])};
+      chars.push(c);
+      if((INFO[id]||id==='2acc')&&pr.read)try{const v=await limit(ch.readValue(),4000);info.push(INFO[id]?INFO[id]+': '+new TextDecoder().decode(v).replace(/\0/g,'').trim():'지원 기능: '+hex(v))}catch(e){}
+      if(pr.notify||pr.indicate)try{
+        ch.addEventListener('characteristicvaluechanged',e=>onData(c,e.target.value));
+        await limit(ch.startNotifications(),5000);c.on=true;
+      }catch(e){errs.push(id+' 듣기: '+e.message)}
+    }
+  }
+}
+function reset(){
+  run++;try{if(dev&&dev.gatt.connected)dev.gatt.disconnect()}catch(e){}
+  dev=null;phase='ready';chars=[];info=[];errs=[];vals={};prev={};found=[];lost=false;
+  for(const i of['vS','vC','vP'])$(i).textContent='-';
+  $('copied').textContent='';say('');$('connect').disabled=false;
+  show('prep',true);show('ride',false);show('done',false);show('before',true);show('during',false);
+}
+$('connect').addEventListener('click',async()=>{
+  reset();const my=run;$('connect').disabled=true;say('목록에서 자전거를 골라 주세요.');
+  try{
+    const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SERVICES});
+    dev=d;say('연결하고 있어요...');
+    d.addEventListener('gattserverdisconnected',()=>{if(dev===d&&my===run)lost=true});
+    const server=await limit(d.gatt.connect(),20000);
+    say('자전거 신호를 살펴보고 있어요. 조금만 기다려 주세요...');
+    await scan(server);
+    if(my!==run)return;
+    show('prep',false);
+    if(chars.some(c=>c.on)&&!lost){show('ride',true);$('ride').scrollIntoView({block:'start'})}else finish();
+  }catch(e){
+    if(my!==run)return;
+    try{if(dev&&dev.gatt.connected)dev.gatt.disconnect()}catch(x){}
+    $('connect').disabled=false;
+    if(e.name==='NotFoundError')say('자전거를 고르지 않았어요. 목록에 자전거가 없으면 25센트 라이드 앱을 닫고, 페달을 돌린 다음 다시 눌러 주세요. ('+e.message+')');
+    else if(e.name==='NotAllowedError'||e.name==='SecurityError')say('블루투스 허용이 필요해요. 설정에서 이 앱의 블루투스를 켜고 다시 눌러 주세요. ('+e.message+')');
+    else say('연결하지 못했어요. 고른 기기가 자전거가 맞는지 보고, 25센트 라이드 앱을 닫은 뒤 다시 눌러 주세요. ('+e.name+': '+e.message+')');
+  }
+});
+$('go').addEventListener('click',async()=>{
+  const my=run;show('before',false);show('during',true);
+  for(const [k,txt,sec] of PHASES){
+    phase=k;$('phase').textContent=txt;const end=performance.now()+sec*1000;
+    while(performance.now()<end&&!lost){$('left').textContent=Math.ceil((end-performance.now())/1000);await sleep(200);if(my!==run)return}
+  }
+  finish();
+});
+const avg=(p,k)=>{const a=(vals[p]||{})[k];if(!a||!a.length)return null;const h=a.slice(Math.floor(a.length/3));return h.reduce((x,y)=>x+y,0)/h.length}; /* 앞 3분의 1은 속도가 바뀌는 중이라 뺀다 */
+function finish(){
+  const std=chars.filter(c=>['2ad2','2a5b','2a63'].includes(c.id)),keys=['speed','cad','power'];
+  const n=x=>x==null?0:x,moved=keys.filter(k=>avg('fast',k)!=null&&n(avg('fast',k))>n(avg('stop',k))+3),grew=moved.filter(k=>n(avg('fast',k))>n(avg('slow',k))*1.1);
+  const own=chars.filter(c=>c.on&&!std.includes(c)&&!['180a','180f','180d','1826'].includes(c.sid)&&(c.many||c.seen.size>2));
+  let code,h,p;
+  if(moved.length){code='A';h='연결할 수 있어요!';p='자전거가 게임이 읽을 수 있는 신호를 보내고 있어요.'+(grew.length?' 빨리 밟을 때 값도 커졌어요.':' 다만 천천히와 빠르게의 차이가 작았어요.')}
+  else if(lost){code='E';h='중간에 연결이 끊겼어요';p='결과를 복사해 보내고, 처음부터 한 번 더 해 주세요.'}
+  else if(std.length){code='B';h='신호는 있는데 값이 안 움직였어요';p='페달을 밟으면서 처음부터 한 번 더 해 주세요. 그래도 같으면 결과를 보내 주세요.'}
+  else if(own.length){code='C';h='이 자전거만의 신호를 쓰는 것 같아요';p='바로 연결되지는 않지만, 결과를 보내 주면 더 살펴볼 수 있어요.'}
+  else{code='D';h='자전거 신호를 읽지 못했어요';p='고른 기기가 자전거가 맞는지 확인해 주세요. 맞다면 결과를 그대로 보내 주세요.'}
+  const L=['[자전거 연결 확인 결과]','판정: '+code+' - '+h,'기기 이름: '+(dev&&dev.name||'(없음)'),...info,'서비스: '+(found.map(s=>s+(NAMES[s]?' '+NAMES[s]:'')).join(', ')||'(없음)'),''];
+  L.push('평균값 (멈춤 / 천천히 / 빠르게)');
+  for(const [k,nm] of [['speed','속도 km/h'],['cad','페달 회/분'],['power','힘 W']])L.push(nm+': '+PHASES.map(q=>{const a=avg(q[0],k);return a==null?'-':a.toFixed(1)}).join(' / '));
+  L.push('','신호 자세히');
+  for(const c of chars){
+    if(c.sid==='180a')continue;
+    L.push('* '+c.sid+' > '+c.id+(NAMES[c.id]?' '+NAMES[c.id]:'')+' ['+c.props.join(',')+']');
+    for(const k of Object.keys(KO))if(c.by[k])L.push('  '+KO[k]+' '+c.by[k].n+'번: '+c.by[k].s.join(' | '));
+  }
+  if(lost)L.push('','중간에 연결이 끊김');
+  if(errs.length)L.push('','오류: '+errs.slice(0,12).join(' / '));
+  L.push('','브라우저: '+navigator.userAgent);
+  $('verdict').textContent=h;$('verdictTxt').textContent=p;$('out').value=L.join('\n');
+  run++;try{if(dev&&dev.gatt.connected)dev.gatt.disconnect()}catch(e){}
+  show('prep',false);show('ride',false);show('done',true);$('done').scrollIntoView({block:'start'});
+}
+async function copyText(t,box){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){}
+  const a=box||document.body.appendChild(Object.assign(document.createElement('textarea'),{value:t}));
+  a.focus();a.select();a.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand('copy')}catch(e){}
+  if(!box)a.remove();return ok;
+}
+$('copy').addEventListener('click',async()=>{$('copied').textContent=await copyText($('out').value,$('out'))?'복사했어요! 카톡에 붙여 넣어 주세요.':'복사가 안 됐어요. 아래 글을 길게 눌러 전체 선택한 뒤 복사해 주세요.'});
+$('again').addEventListener('click',()=>{reset();scrollTo(0,0)});
+$('copyUrl').addEventListener('click',async()=>{$('copyUrl').textContent=await copyText(location.href)?'주소를 복사했어요':'위쪽 주소창에서 주소를 복사해 주세요'});
+
+if(!navigator.bluetooth){
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+  $('noBtTxt').textContent=ios?'아이폰과 아이패드에서는 앱스토어에서 Bluefy 앱을 받아, 그 앱의 주소창에 이 페이지 주소를 붙여 넣어 주세요.':'크롬 브라우저로 이 페이지를 열어 주세요. 카톡에서 바로 열었다면 주소를 복사해서 크롬에 붙여 넣으면 돼요.';
+  show('noBt',true);$('connect').disabled=true;
+}else if(navigator.bluetooth.getAvailability)navigator.bluetooth.getAvailability().then(ok=>{if(!ok)say('이 기기의 블루투스가 꺼져 있는 것 같아요. 켜고 나서 눌러 주세요.')},()=>{});
+}
+</script>
+</body>
+</html>
