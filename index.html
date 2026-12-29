@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>삐약 붕붕 달리기</title>
-<meta name="claude:search" content="아이를 위한 세로 화면 레이싱 게임. 노란 병아리가 빨간 꼬마 차를 타고 앞으로 달리고, 화면 왼쪽이나 오른쪽을 톡 눌러 길을 바꾸며 별을 모은다. 꽃 마을, 노을 바닷가, 눈 오는 숲, 별빛 밤하늘 네 판이 있고 판마다 풍선, 갈매기, 눈송이, 반딧불 같은 배경 효과가 다르다. 부스터 길과 반짝이 효과가 있고 도착하면 1등 축하 꽃가루가 나온다. 앞 카메라로 고개를 좌우로 갸웃해서 차선을 바꾸는 운동 모드도 있다. 유아용 달리기 게임, 직진 레이싱, 탭 게임.">
+<meta name="claude:search" content="아이를 위한 세로 화면 레이싱 게임. 노란 병아리가 빨간 꼬마 차를 타고 앞으로 달리고, 화면 왼쪽이나 오른쪽을 톡 눌러 길을 바꾸며 별을 모은다. 꽃 마을, 노을 바닷가, 눈 오는 숲, 별빛 밤하늘 네 판이 있고 판마다 풍선, 갈매기, 눈송이, 반딧불 같은 배경 효과가 다르다. 부스터 길과 반짝이 효과가 있고 도착하면 1등 축하 꽃가루가 나온다. 앞 카메라로 팔을 들거나 몸을 기울이거나 고개를 갸웃해서 차선을 바꾸는 운동 모드도 있다. 유아용 달리기 게임, 직진 레이싱, 탭 게임.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="붕붕 달리기">
@@ -56,6 +56,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 .arrows{display:flex;justify-content:space-between;font-size:26px;margin-top:12px;color:#c9bcb0}
 .arr{transition:transform .15s,color .15s}.arr.on{color:#ff5b8a;transform:scale(1.25)}
 #cam h1{font-size:32px}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.how button{border:0;border-radius:16px;background:#f1ebe4;color:#5a4636;font:inherit;font-size:17px;padding:8px 2px;min-height:48px;cursor:pointer}
+.how button[aria-pressed=true]{background:#ffd23f;color:#3a2a1a;box-shadow:inset 0 0 0 3px #ff9f1c}
+.how button:focus-visible{outline:4px solid #2b7bff;outline-offset:2px}
 .go:disabled{opacity:.6}
 .hide{display:none}
 @media (prefers-reduced-motion:reduce){.go:active,.stg:active{transform:none}}
@@ -89,14 +93,15 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
   <h1>삐약 붕붕 달리기</h1>
   <p>화면 왼쪽, 오른쪽을 톡! 누르면 옆 길로 가요.<br>달리고 싶은 판을 골라요!</p>
   <div id="stages"></div>
-  <div class="row"><button class="sub" id="headBtn" type="button">고개로 조종하기</button></div>
+  <div class="row"><button class="sub" id="headBtn" type="button">몸으로 조종하기</button></div>
   <p class="small" id="bestTxt"></p>
 </div>
 
 <div class="panel hide" id="cam">
-  <h1>고개로 조종하기</h1>
-  <p>왼쪽으로 갸웃하면 왼쪽으로 한 칸, 오른쪽으로 갸웃하면 오른쪽으로 한 칸 가요. 두 칸은 빠르게 두 번 갸웃하거나, 기울인 채로 잠깐 있으면 돼요.</p>
-  <p class="small">앞 카메라로 고개 기울기만 봐요. 영상은 저장하지 않고 어디에도 보내지 않아요. 화면 터치도 그대로 돼요.</p>
+  <h1>몸으로 조종하기</h1>
+  <div class="how" id="how"><button type="button" data-h="arm">팔 들기</button><button type="button" data-h="body">몸 기울이기</button><button type="button" data-h="head">고개 갸웃</button></div>
+  <p id="howTxt"></p>
+  <p class="small">앞 카메라로 움직임만 봐요. 영상은 저장하지 않고 어디에도 보내지 않아요. 화면 터치도 그대로 돼요.</p>
   <button class="go" id="camOn" type="button">카메라 켜기</button>
   <p class="small" id="camStatus"></p>
   <div class="arrows" aria-live="polite"><span class="arr" id="arrL">← 왼쪽</span><span class="arr" id="arrR">오른쪽 →</span></div>
@@ -483,69 +488,123 @@ function draw(){
   drawCountdown();
   if(flashA>0){ctx.globalAlpha=flashA;ctx.fillStyle=flashC;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1}
 }
-/* ---------- head tilt ---------- */
+/* ---------- body control (arm / body / head) ---------- */
 const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
-const SENS=[['둔하게',18],['보통',13],['예민하게',9]];
-const head={on:false,ready:false,starting:false,det:null,stream:null,dir:1,sens:1,neutral:null,sm:null,state:0,holdT:0,lastDet:0,lastFace:0};
-try{const hs=JSON.parse(localStorage.getItem('ppbb-head')||'{}');if(hs.dir===-1)head.dir=-1;if(hs.sens>=0&&hs.sens<3)head.sens=hs.sens}catch(e){}
-function saveHead(){try{localStorage.setItem('ppbb-head',JSON.stringify({dir:head.dir,sens:head.sens}))}catch(e){}}
+const POSE='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const SENS=['둔하게','보통','예민하게'];
+/* on: 움직였다고 보는 크기(민감도별), hold: 그대로 있을 때 한 칸 더 가는 시간, full: 표시 점이 끝까지 가는 크기
+   head=눈 기울기(도), body=어깨 가운데가 옆으로 간 거리, arm=어깨보다 손이 올라간 높이 (body·arm은 어깨너비가 1) */
+const HOW={
+  arm:{name:'팔 들기',on:[0.4,0.05,-0.25],hold:1000,ready:'준비 끝! 한쪽 팔을 번쩍 들어 보세요.',lost:'몸이 안 보여요',txt:'왼팔을 들면 왼쪽, 오른팔을 들면 오른쪽으로 한 칸 가요. 들고 있으면 한 칸 더 가요. 폰을 세워 두고, 머리부터 허리까지 보이게 떨어져 서요.'},
+  body:{name:'몸 기울이기',on:[0.42,0.28,0.18],hold:900,full:0.6,ready:'준비 끝! 똑바로 섰다가 왼쪽, 오른쪽으로 몸을 기울여 보세요.',lost:'몸이 안 보여요',txt:'몸을 왼쪽으로 기울이면 왼쪽, 오른쪽으로 기울이면 오른쪽으로 한 칸 가요. 폰을 세워 두고, 머리부터 허리까지 보이게 떨어져 서요.'},
+  head:{name:'고개 갸웃',on:[18,13,9],hold:700,full:30,ready:'준비 끝! 고개를 똑바로 했다가 왼쪽, 오른쪽으로 갸웃해 보세요.',lost:'얼굴이 안 보여요',txt:'왼쪽으로 갸웃하면 왼쪽, 오른쪽으로 갸웃하면 오른쪽으로 한 칸 가요. 기울인 채로 잠깐 있으면 한 칸 더 가요.'}
+};
+const head={ready:false,starting:false,dets:{},stream:null,how:'arm',dirs:{arm:1,body:1,head:1},sens:1,neutral:null,sm:null,state:0,holdT:0,since:0,lastDet:0,lastFace:0,sw:0,arm:null};
+try{const hs=JSON.parse(localStorage.getItem('ppbb-head')||'{}');if(hs.dir===-1)head.dirs.head=-1;if(hs.armDir===-1)head.dirs.arm=-1;if(hs.bodyDir===-1)head.dirs.body=-1;if(hs.sens>=0&&hs.sens<3)head.sens=hs.sens;if(Object.hasOwn(HOW,hs.how))head.how=hs.how}catch(e){}
+function saveHead(){try{localStorage.setItem('ppbb-head',JSON.stringify({dir:head.dirs.head,armDir:head.dirs.arm,bodyDir:head.dirs.body,sens:head.sens,how:head.how}))}catch(e){}}
+const detKind=()=>head.how==='head'?'face':'pose';
+function resetPose(){head.neutral=null;head.sm=null;head.state=0;head.sw=0;head.arm=null;head.lastFace=performance.now();$('noface').textContent=''}
 const vid=$('vid');
 const camMsg=m=>{$('camStatus').textContent=m};
-function headUI(){$('headBtn').textContent='고개로 조종하기: '+(head.ready?'켜짐':'꺼짐');$('camOn').textContent=head.ready?'카메라 끄기':'카메라 켜기';$('sensBtn').textContent='민감도: '+SENS[head.sens][0];$('camBox').classList.toggle('hide',!head.ready)}
-function stopStream(){if(head.stream)head.stream.getTracks().forEach(tr=>tr.stop());head.stream=null;head.ready=false;head.on=false;vid.srcObject=null;headUI()}
+function headUI(){const h=HOW[head.how];$('headBtn').textContent='몸으로 조종하기: '+(head.ready?h.name:'꺼짐');$('camOn').textContent=head.ready?'카메라 끄기':'카메라 켜기';$('sensBtn').textContent='민감도: '+SENS[head.sens];$('camBox').classList.toggle('hide',!head.ready);$('howTxt').textContent=h.txt;$('zeroBtn').classList.toggle('hide',head.how==='arm');for(const b of $('how').children)b.setAttribute('aria-pressed',b.dataset.h===head.how)}
+function stopStream(){if(head.stream)head.stream.getTracks().forEach(tr=>tr.stop());head.stream=null;head.ready=false;vid.srcObject=null;headUI()}
+async function loadDet(kind){
+  if(head.dets[kind])return;
+  const mod=await import(MP+'/vision_bundle.mjs'),files=await mod.FilesetResolver.forVisionTasks(MP+'/wasm');
+  const make=d=>kind==='face'
+    ?mod.FaceDetector.createFromOptions(files,{baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:'VIDEO',minDetectionConfidence:0.5})
+    :mod.PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:POSE,delegate:d},runningMode:'VIDEO',numPoses:1});
+  let det;try{det=await make('GPU')}catch(e){det=await make('CPU')}
+  if(head.dets[kind])det.close();else head.dets[kind]=det;
+}
 async function startCam(){
   if(head.ready||head.starting)return;head.starting=true;$('camOn').disabled=true;camMsg('카메라를 켜는 중이에요...');
   try{
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){const er=new Error('nocam');er.name='NoCam';throw er}
     head.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
     $('camBox').classList.remove('hide');vid.srcObject=head.stream;await vid.play();
-    camMsg('고개 인식을 준비하고 있어요. 처음 한 번은 조금 걸려요.');
-    const mod=await import(MP+'/vision_bundle.mjs');
-    const files=await mod.FilesetResolver.forVisionTasks(MP+'/wasm');
-    const o=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:'VIDEO',minDetectionConfidence:0.5});
-    try{head.det=await mod.FaceDetector.createFromOptions(files,o('GPU'))}catch(e){head.det=await mod.FaceDetector.createFromOptions(files,o('CPU'))}
-    head.ready=true;head.on=true;head.neutral=null;head.sm=null;head.state=0;
-    camMsg('준비 끝! 고개를 똑바로 했다가 왼쪽, 오른쪽으로 갸웃해 보세요.');
+    camMsg('움직임 인식을 준비하고 있어요. 처음 한 번은 조금 걸려요.');
+    while(!head.dets[detKind()])await loadDet(detKind());
+    head.ready=true;resetPose();camMsg(HOW[head.how].ready);
   }catch(e){
     const inFrame=window.top!==window;
     if(e.name==='NotAllowedError'||e.name==='SecurityError'||e.name==='NoCam')camMsg(inFrame?'이 화면 안에서는 카메라를 쓸 수 없어요. GitHub 게임 주소를 사파리로 열고 다시 눌러 주세요.':'카메라 허용이 필요해요. 사파리 주소창의 aA 버튼, 웹 사이트 설정, 카메라에서 허용으로 바꾼 뒤 다시 눌러 주세요.');
     else if(e.name==='NotFoundError'||e.name==='NotReadableError')camMsg('앞 카메라를 쓸 수 없어요. 카메라를 쓰는 다른 앱을 닫고 다시 눌러 주세요.');
-    else camMsg('고개 인식을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
+    else camMsg('움직임 인식을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
     stopStream();
   }
   head.starting=false;$('camOn').disabled=false;headUI();
 }
 function headMove(d,hold){
   if(mode==='race'){if(hold&&(lane+d<0||lane+d>2))return;move(d);return}
+  if($('cam').classList.contains('hide'))return;
   const el=d<0?$('arrL'):$('arrR');el.classList.add('on');setTimeout(()=>el.classList.remove('on'),450);tone(d<0?600:800,0.1,'sine',0.12);
 }
-function headTick(now){
-  if(!head.ready||!head.det||vid.readyState<2||now-head.lastDet<55)return;
-  head.lastDet=now;
-  let r;try{r=head.det.detectForVideo(vid,now)}catch(e){return}
-  const d=r&&r.detections&&r.detections[0];
-  if(!d||!d.keypoints||d.keypoints.length<2){if(now-head.lastFace>1500)$('noface').textContent='얼굴이 안 보여요';return}
-  head.lastFace=now;$('noface').textContent='';
+function setHow(k){
+  if(k===head.how)return;head.how=k;resetPose();saveHead();headUI();
+  if(!head.ready){if(!head.starting)camMsg('');return}
+  if(head.dets[detKind()]){camMsg(HOW[k].ready);return}
+  camMsg('움직임 인식을 준비하고 있어요. 처음 한 번은 조금 걸려요.');
+  loadDet(detKind()).then(()=>{if(head.how===k&&head.ready){resetPose();camMsg(HOW[k].ready)}},()=>{if(head.how===k)camMsg('움직임 인식을 불러오지 못했어요. 인터넷 연결을 확인하고 카메라를 껐다 켜 주세요.')});
+}
+/* 눈 기울기(도). +면 아이의 왼쪽 */
+function readHead(r){
+  const d=r&&r.detections&&r.detections[0];if(!d||!d.keypoints||d.keypoints.length<2)return null;
   let a=d.keypoints[0],b=d.keypoints[1];if(a.x>b.x){const c=a;a=b;b=c}
-  const roll=Math.atan2((b.y-a.y)*(vid.videoHeight||3),(b.x-a.x)*(vid.videoWidth||4))*180/Math.PI;
-  head.sm=head.sm==null?roll:head.sm+(roll-head.sm)*0.5;
+  return Math.atan2((b.y-a.y)*(vid.videoHeight||3),(b.x-a.x)*(vid.videoWidth||4))*180/Math.PI;
+}
+const seen=p=>p&&(p.visibility==null||p.visibility>0.5)&&p.x>-0.05&&p.x<1.05&&p.y>-0.05&&p.y<1.05;
+/* 11·12 어깨, 13·14 팔꿈치, 15·16 손목 (홀수가 아이의 왼쪽) */
+function readPose(r){
+  const k=r&&r.landmarks&&r.landmarks[0];if(!k||!seen(k[11])||!seen(k[12]))return null;
+  const vw=vid.videoWidth||4,vh=vid.videoHeight||3,w=Math.hypot((k[11].x-k[12].x)*vw,(k[11].y-k[12].y)*vh);
+  if(w<vw*0.03)return null;
+  head.sw=head.sw?head.sw+(w-head.sw)*0.1:w;
+  const up=(s,e,h)=>Math.max(-1.2,seen(k[h])?(k[s].y-k[h].y)*vh/head.sw:-9,seen(k[e])?(k[s].y-k[e].y)*vh/head.sw:-9);
+  return{x:(k[11].x+k[12].x)/2*vw/head.sw,l:up(11,13,15),r:up(12,14,16)};
+}
+function showDot(v){const pos=(50-Math.max(-1,Math.min(1,v))*45)+'%';$('tdot').style.left=pos;$('pdot').style.left=pos}
+function steer(want,now){
+  if(!want){head.state=0;return}
+  if(want!==head.state){head.state=want;head.holdT=head.since=now;headMove(want)}
+  else if(now-head.holdT>HOW[head.how].hold){head.holdT=now;headMove(want,true)}
+}
+function armTick(p,now){
+  const on=HOW.arm.on[head.sens],a=head.arm||(head.arm={l:p.l,r:p.r,lu:false,ru:false});
+  a.l+=(p.l-a.l)*0.6;a.r+=(p.r-a.r)*0.6;
+  a.lu=a.l>(a.lu?on-0.3:on);a.ru=a.r>(a.ru?on-0.3:on);
+  const want=(a.lu===a.ru?0:a.lu?-1:1)*head.dirs.arm;showDot(-want);
+  if(mode!=='count')steer(want,now);
+}
+function leanTick(v,now){
+  const h=HOW[head.how],dir=head.dirs[head.how],on=h.on[head.sens],off=on*0.45;
+  head.sm=head.sm==null?v:head.sm+(v-head.sm)*0.5;
   if(head.neutral==null)head.neutral=head.sm;
-  const on=SENS[head.sens][1],off=on*0.45;
-  let dv=(head.sm-head.neutral)*head.dir;
+  let dv=(head.sm-head.neutral)*dir;
   if(mode==='count')head.neutral+=(head.sm-head.neutral)*0.15;
   else if(head.state===0&&Math.abs(dv)<off)head.neutral+=(head.sm-head.neutral)*0.02;
-  dv=(head.sm-head.neutral)*head.dir;
-  const pos=(50-Math.max(-1,Math.min(1,dv/30))*45)+'%';$('tdot').style.left=pos;$('pdot').style.left=pos;
+  else if(head.how==='body'&&head.state&&now-head.since>3000){head.neutral=head.sm;head.state=0} /* 옆으로 옮겨 섰으면 거기가 새 가운데 */
+  dv=(head.sm-head.neutral)*dir;showDot(dv/h.full);
   if(mode==='count')return;
-  if(head.state===0){if(dv>on){head.state=-1;head.holdT=now;headMove(-1)}else if(dv<-on){head.state=1;head.holdT=now;headMove(1)}}
-  else{const still=head.state===-1?dv>off:dv<-off;if(!still)head.state=0;else if(now-head.holdT>700){head.holdT=now;headMove(head.state,true)}}
+  steer(head.state===-1&&dv>off?-1:head.state===1&&dv<-off?1:dv>on?-1:dv<-on?1:0,now);
 }
+function headTick(now){
+  const det=head.dets[detKind()];
+  if(!head.ready||!det||vid.readyState<2||now-head.lastDet<55)return;
+  head.lastDet=now;
+  let r;try{r=det.detectForVideo(vid,now)}catch(e){return}
+  const v=head.how==='head'?readHead(r):readPose(r);
+  if(v==null){if(now-head.lastFace>600)head.state=0;if(now-head.lastFace>1500)$('noface').textContent=HOW[head.how].lost;return}
+  head.lastFace=now;$('noface').textContent='';
+  if(head.how==='arm')armTick(v,now);else leanTick(head.how==='head'?v:v.x,now);
+}
+$('how').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setHow(b.dataset.h)});
 $('headBtn').addEventListener('click',()=>{audioInit();$('start').classList.add('hide');$('cam').classList.remove('hide');headUI()});
 $('camOn').addEventListener('click',()=>{audioInit();if(head.ready){stopStream();camMsg('카메라를 껐어요. 화면 터치로 할 수 있어요.')}else startCam()});
 $('camDone').addEventListener('click',()=>{$('cam').classList.add('hide');$('start').classList.remove('hide');headUI()});
 $('sensBtn').addEventListener('click',()=>{head.sens=(head.sens+1)%3;saveHead();headUI()});
-$('flipBtn').addEventListener('click',()=>{head.dir*=-1;saveHead();camMsg('방향을 바꿨어요. 다시 갸웃해 보세요.')});
+$('flipBtn').addEventListener('click',()=>{head.dirs[head.how]*=-1;head.state=0;saveHead();camMsg('방향을 바꿨어요. 다시 해 보세요.')});
 $('zeroBtn').addEventListener('click',()=>{if(head.sm!=null){head.neutral=head.sm;head.state=0;camMsg('지금 자세를 가운데로 맞췄어요.')}else camMsg('먼저 카메라를 켜 주세요.')});
 headUI();
 
