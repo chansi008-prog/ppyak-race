@@ -53,6 +53,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 .tilt::after{content:'';position:absolute;left:50%;top:2px;bottom:2px;width:2px;background:#b8a898}
 .tilt i{position:absolute;top:-4px;left:50%;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#ff5b8a;border:3px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .08s}
 #noface{font-size:14px;color:#fff;text-shadow:0 1px 3px #000;margin-top:4px}
+#rpm{position:absolute;left:12px;bottom:calc(env(safe-area-inset-bottom) + 14px);color:#1f7a4d}
+#bkNum{font-size:64px;line-height:1.1;color:#1f9d5c;margin-top:6px}
+#bike h1{font-size:32px}
 .arrows{display:flex;justify-content:space-between;font-size:26px;margin-top:12px;color:#c9bcb0}
 .arr{transition:transform .15s,color .15s}.arr.on{color:#ff5b8a;transform:scale(1.25)}
 #cam h1{font-size:32px}
@@ -73,6 +76,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 <div id="hud">
   <div id="top"><div class="chip" id="rank">6등</div><div class="btns"><button id="mute" type="button" aria-label="소리 끄기">소리</button><button id="pause" class="hide" type="button">멈춤</button></div><div class="chip" id="stars">★ 0</div></div>
   <div id="prog"><div id="flag"></div><div id="fill"></div><div id="me"></div></div>
+  <div class="chip hide" id="rpm"></div>
 </div>
 
 <div class="panel" id="start">
@@ -97,7 +101,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
   <p>화면 왼쪽, 오른쪽을 톡! 누르면 옆 길로 가요.<br>달리고 싶은 판을 골라요!</p>
   <div class="how len" id="len"><button type="button" data-l="short">짧게 (1분쯤)</button><button type="button" data-l="long">보통 (2분쯤)</button></div>
   <div id="stages"></div>
-  <div class="row"><button class="sub" id="headBtn" type="button">몸으로 조종하기</button></div>
+  <div class="row"><button class="sub" id="headBtn" type="button">몸으로 조종하기</button><button class="sub" id="bikeBtn" type="button">자전거 연결</button></div>
   <p class="small" id="bestTxt"></p>
 </div>
 
@@ -112,6 +116,16 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
   <div class="tilt"><i id="pdot"></i></div>
   <div class="row"><button class="sub" id="sensBtn" type="button">민감도: 보통</button><button class="sub" id="zeroBtn" type="button">가운데 다시 맞추기</button><button class="sub" id="flipBtn" type="button">방향이 반대예요</button></div>
   <button class="go" id="camDone" type="button">다 됐어요</button>
+</div>
+
+<div class="panel hide" id="bike">
+  <h1>자전거로 달리기</h1>
+  <p>페달을 빨리 밟으면 차도 빨라져요. 방향은 화면을 누르거나 몸으로 바꿔요.</p>
+  <p class="small" id="bkHelp">25센트 라이드 앱을 완전히 닫고, 페달을 몇 번 돌린 뒤 연결을 눌러요. 목록에서 25CentRide를 골라요.</p>
+  <button class="go" id="bkOn" type="button">자전거 연결</button>
+  <p class="small" id="bkMsg" role="status"></p>
+  <div id="bkLive" class="hide"><div id="bkNum">0</div><p class="small">1분에 도는 페달 수예요. 밟은 뒤 2초쯤 늦게 바뀌어요.</p></div>
+  <button class="sub" id="bkDone" type="button">다 됐어요</button>
 </div>
 
 <div id="camBox" class="hide"><video id="vid" playsinline muted autoplay></video><div class="tilt"><i id="tdot"></i></div><div id="noface"></div></div>
@@ -250,8 +264,10 @@ $('pause').addEventListener('click',pause);
 $('goOn').addEventListener('click',goOn);
 $('reBtn').addEventListener('click',()=>begin(stg));
 $('outBtn').addEventListener('click',toMenu);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-function begin(s){unpause();audioInit();$('start').classList.add('hide');$('end').classList.add('hide');setTheme(s);initRace();mode='count';cdT=-0.5;lastCd=-1;pauseUI()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else if(paused)stayAwake()});
+function begin(s){unpause();audioInit();$('start').classList.add('hide');$('end').classList.add('hide');setTheme(s);initRace();mode='count';cdT=-0.5;lastCd=-1;pauseUI();stayAwake()}
+/* 페달이나 몸으로만 하면 화면을 안 만져서 기기가 잠들 수 있다 */
+let wake=null;async function stayAwake(){try{if(!wake||wake.released)wake=await navigator.wakeLock.request('screen')}catch(e){}}
 $('stages').innerHTML=THEMES.map((th,i)=>'<button class="stg" type="button" data-s="'+i+'" style="background:'+th.btn+';color:'+th.ink+'">'+(i+1)+'판<small>'+th.name+'</small></button>').join('');
 $('stages').addEventListener('click',e=>{const b=e.target.closest('.stg');if(b)begin(+b.dataset.s)});
 function setLen(k){RACE=k==='short'?1080:LONG;for(const b of $('len').children)b.setAttribute('aria-pressed',b.dataset.l===k)}
@@ -280,7 +296,7 @@ function updateAmb(dt){
 function update(dt){
   t+=dt;
   if(mode==='count'){cdT+=dt;const n=Math.floor(cdT);if(cdT>=0&&n!==lastCd&&n<=3){lastCd=n;SFX.beep(n<3?520:1040,n<3?0.15:0.45);if(n===3){mode='race';pop('출발!',W/2,H*0.42,'#ffe14d',60);flashA=0.5;flashC='#fff';vib(40)}}}
-  const target=mode==='race'?(boostT>0?25:13.5)*(slowT>0?0.55:1):mode==='menu'?4:0;
+  const target=mode==='race'?(bike.on?(boostT>0?Math.min(25,Math.max(8,pedalSpeed()*1.6)):pedalSpeed()):boostT>0?25:13.5)*(slowT>0?0.55:1):mode==='menu'?4:0;
   speed+=(target-speed)*Math.min(1,dt*(boostT>0?4:mode==='finish'?1.4:1.8));
   dist+=speed*dt;
   boostT=Math.max(0,boostT-dt);slowT=Math.max(0,slowT-dt);shake=Math.max(0,shake-dt*1.6);flashA=Math.max(0,flashA-dt*2.2);
@@ -309,8 +325,10 @@ function update(dt){
     }
   }
   if(t-lastFilter>1){lastFilter=t;items=items.filter(it=>it.type==='finish'||it.w-dist>-3)}
+  const rk=bike.on?Math.max(0.45,Math.min(1,pedalSpeed()/13.5)):1; /* 천천히 밟는 아이도 앞지를 수 있게 상대도 맞춰 준다 */
+  if(mode==='race'&&bike.on&&!bike.rpm){if((bike.nag-=dt)<0){bike.nag=4;pop('페달을 밟아요!',W/2,H*0.42,'#b8f26a',44)}}else bike.nag=2.5;
   for(const r of rivals){
-    if(mode==='race')r.w+=r.sp*dt;else if(mode==='finish')r.w+=r.sp*0.5*dt;
+    if(mode==='race')r.w+=r.sp*rk*dt;else if(mode==='finish')r.w+=r.sp*0.5*dt;
     r.x+=(LX[r.lane]-r.x)*Math.min(1,dt*5);r.cool-=dt;
     const z=r.w-dist;
     if(mode==='race'&&z>6&&(r.ai-=dt)<0){r.ai=rnd(3,6);r.lane=Math.max(0,Math.min(2,r.lane+pick([-1,1])))}
@@ -515,6 +533,67 @@ function draw(){
   drawCountdown();
   if(flashA>0){ctx.globalAlpha=flashA;ctx.fillStyle=flashC;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1}
 }
+/* ---------- bike (Bluetooth 속도·페달 공통 신호 1816/2A5B) ---------- */
+const bike={on:false,busy:false,dev:null,rpm:0,prev:null,at:0,pkt:0,nag:0,run:0};
+const pedalSpeed=()=>bike.rpm?Math.min(20,4.5+bike.rpm*0.15):2; /* 30→9, 60→13.5(자전거 없을 때 빠르기), 90→18 */
+const btId=u=>{u=String(u).toLowerCase();return u.length>8?u.slice(4,8):u}; /* Bluefy는 대문자로 준다 */
+const bkMsg=m=>{$('bkMsg').textContent=m};
+function bikeUI(){$('bikeBtn').textContent=bike.on?'자전거: 연결됨':'자전거 연결';$('bkOn').textContent=bike.on?'연결 끊기':'자전거 연결';$('bkOn').disabled=bike.busy||!navigator.bluetooth;$('bkLive').classList.toggle('hide',!bike.on);$('rpm').classList.toggle('hide',!bike.on);rpmUI()}
+function rpmUI(){const n=Math.round(bike.rpm);$('bkNum').textContent=n;$('rpm').textContent='페달 '+n}
+function onPedal(v){
+  const f=v.getUint8(0),o=f&1?7:1;if(!(f&2)||v.byteLength<o+4)return;
+  const now=performance.now(),rev=v.getUint16(o,true),time=v.getUint16(o+2,true),p=bike.prev,gap=Math.min(2.5,Math.max(1,(now-bike.pkt)/1000));bike.pkt=now;
+  if(!p){bike.prev={rev,time};return}
+  const dr=(rev-p.rev)&0xffff;let dt=((time-p.time)&0xffff)/1024;if(!dr)return;
+  bike.prev={rev,time};bike.at=now;
+  if(!bike.rpm)dt=gap; /* 쉬다가 다시 밟으면 쉰 시간까지 들어 있어서, 신호 간격으로 어림한다 */
+  if(dr<50&&dt>0)bike.rpm=Math.min(140,dr/dt*60);
+  rpmUI();
+}
+/* 자전거가 2초에 한 번쯤 알려 준다. 다음 바퀴가 올 때가 지나도 없으면 멈춘 것 */
+function pedalTick(now){if(bike.rpm&&now-bike.at>60000/Math.max(12,bike.rpm)+2700){bike.rpm=0;rpmUI()}}
+const inTime=(p,ms)=>{let k;return Promise.race([p,new Promise((_,n)=>{k=setTimeout(()=>n(new Error('시간 초과')),ms)})]).finally(()=>clearTimeout(k))};
+async function openBike(d,my){
+  const sv=await inTime(d.gatt.connect(),20000),list=await inTime(sv.getPrimaryServices(),12000),s=list.find(x=>btId(x.uuid)==='1816');
+  const c=s&&(await inTime(s.getCharacteristics(),8000)).find(x=>btId(x.uuid)==='2a5b');
+  if(!c){const e=new Error('페달 신호 없음');e.name='NoPedal';throw e}
+  c.addEventListener('characteristicvaluechanged',e=>{if(my===bike.run&&bike.on)onPedal(e.target.value)});
+  await inTime(c.startNotifications(),8000);
+  if(my!==bike.run)throw new Error('취소');
+  bike.prev=null;bike.rpm=0;bike.pkt=performance.now();bike.on=true;
+}
+function dropBike(){const d=bike.dev;bike.run++;bike.dev=null;bike.on=false;bike.rpm=0;try{if(d&&d.gatt.connected)d.gatt.disconnect()}catch(e){}}
+async function lostBike(d,my){
+  if(my!==bike.run||!bike.on)return;
+  bike.on=false;bike.rpm=0;bike.busy=true;bikeUI();bkMsg('자전거 연결이 끊겨서 다시 연결하고 있어요...');
+  if(mode==='race')pop('자전거가 끊겼어요',W/2,H*0.42,'#fff',36);
+  for(let i=0;i<3&&my===bike.run;i++){
+    await new Promise(r=>setTimeout(r,1500));if(my!==bike.run)return;
+    try{await openBike(d,my);bike.busy=false;bikeUI();bkMsg('다시 연결됐어요!');return}catch(e){}
+  }
+  if(my!==bike.run)return;dropBike();bike.busy=false;bikeUI();bkMsg('자전거 연결이 끊겼어요. 다시 연결을 눌러 주세요.');
+}
+async function joinBike(){
+  if(bike.busy)return;dropBike();const my=bike.run;bike.busy=true;bikeUI();bkMsg('목록에서 25CentRide를 골라 주세요.');
+  try{
+    const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:['00001816-0000-1000-8000-00805f9b34fb']});
+    bike.dev=d;bkMsg('연결하고 있어요...');
+    d.addEventListener('gattserverdisconnected',()=>lostBike(d,my));
+    await openBike(d,my);bkMsg('연결됐어요! 페달을 밟아 보세요.');
+  }catch(e){
+    dropBike();
+    bkMsg(e.name==='NotFoundError'?'자전거를 고르지 않았어요. 목록에 없으면 25센트 라이드 앱을 닫고 페달을 돌린 뒤 다시 눌러 주세요.'
+      :e.name==='NoPedal'?'이 기기에서는 페달 신호를 찾지 못했어요. 자전거를 골랐는지 봐 주세요.'
+      :'연결하지 못했어요. 25센트 라이드 앱을 닫고 다시 눌러 주세요. ('+e.name+': '+e.message+')');
+  }
+  bike.busy=false;bikeUI();
+}
+$('bikeBtn').addEventListener('click',()=>{audioInit();$('start').classList.add('hide');$('bike').classList.remove('hide')});
+$('bkDone').addEventListener('click',()=>{$('bike').classList.add('hide');$('start').classList.remove('hide')});
+$('bkOn').addEventListener('click',()=>{if(bike.on){dropBike();bikeUI();bkMsg('연결을 끊었어요.')}else joinBike()});
+if(!navigator.bluetooth)$('bkHelp').textContent=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?'아이폰과 아이패드에서는 Bluefy 앱을 받아서, 그 앱의 주소창에 이 게임 주소를 넣고 열어야 자전거를 연결할 수 있어요.':'이 브라우저에서는 자전거를 연결할 수 없어요. 크롬으로 열어 주세요.';
+bikeUI();
+
 /* ---------- body control (arm / body / head) ---------- */
 const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
@@ -556,7 +635,8 @@ async function startCam(){
     head.ready=true;resetPose();camMsg(HOW[head.how].ready);
   }catch(e){
     const inFrame=window.top!==window;
-    if(e.name==='NotAllowedError'||e.name==='SecurityError'||e.name==='NoCam')camMsg(inFrame?'이 화면 안에서는 카메라를 쓸 수 없어요. GitHub 게임 주소를 사파리로 열고 다시 눌러 주세요.':'카메라 허용이 필요해요. 사파리 주소창의 aA 버튼, 웹 사이트 설정, 카메라에서 허용으로 바꾼 뒤 다시 눌러 주세요.');
+    if(/Bluefy/.test(navigator.userAgent)&&(e.name==='NoCam'||e.name==='NotAllowedError'||e.name==='SecurityError'))camMsg('Bluefy에서 카메라를 켜지 못했어요. 아이패드 설정의 Bluefy에서 카메라를 허용해 보고, 그래도 안 되면 화면을 눌러 방향을 바꿔요. ('+e.name+')');
+    else if(e.name==='NotAllowedError'||e.name==='SecurityError'||e.name==='NoCam')camMsg(inFrame?'이 화면 안에서는 카메라를 쓸 수 없어요. GitHub 게임 주소를 사파리로 열고 다시 눌러 주세요.':'카메라 허용이 필요해요. 사파리 주소창의 aA 버튼, 웹 사이트 설정, 카메라에서 허용으로 바꾼 뒤 다시 눌러 주세요.');
     else if(e.name==='NotFoundError'||e.name==='NotReadableError')camMsg('앞 카메라를 쓸 수 없어요. 카메라를 쓰는 다른 앱을 닫고 다시 눌러 주세요.');
     else camMsg('움직임 인식을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
     stopStream();
@@ -640,7 +720,7 @@ $('zeroBtn').addEventListener('click',()=>{if(head.sm!=null){head.neutral=head.s
 headUI();
 
 let last=performance.now();
-function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;headTick(now);
+function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;headTick(now);pedalTick(now);
   if(paused){if(resT>0){const n=Math.ceil(resT);resT-=dt;if(resT<=0){paused=false;resT=0;SFX.beep(1040,0.3)}else if(Math.ceil(resT)!==n)SFX.beep(520,0.15)}}
   else{if(mode==='race'&&cdT<3.7)cdT+=dt;update(dt)}
   draw();requestAnimationFrame(frame)}
