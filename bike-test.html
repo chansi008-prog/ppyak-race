@@ -80,7 +80,7 @@ textarea{width:100%;height:190px;margin-top:10px;border:2px solid #d8cfc6;border
 const $=i=>document.getElementById(i);
 const show=(i,on)=>$(i).classList.toggle('hide',!on);
 const full=n=>'0000'+n.toString(16).padStart(4,'0')+'-0000-1000-8000-00805f9b34fb';
-const short=u=>/^0000[0-9a-f]{4}-0000-1000-8000-00805f9b34fb$/.test(u)?u.slice(4,8):u;
+const short=x=>{const u=String(x).toLowerCase();return /^0000[0-9a-f]{4}-0000-1000-8000-00805f9b34fb$/.test(u)?u.slice(4,8):u}; /* Bluefy는 대문자로 준다 */
 const NAMES={'1826':'운동기구(FTMS)','1816':'속도·페달(CSC)','1818':'힘(CPS)','180d':'심박','180a':'기기 정보','180f':'배터리','2ad2':'실내자전거 값','2a5b':'속도·페달 값','2a63':'힘 값','2acc':'지원 기능','2ad9':'제어','2ada':'상태'};
 /* 웹에서는 미리 적어 둔 서비스만 볼 수 있어서, 운동기구에 흔한 것을 넉넉히 적어 둔다 */
 const SERVICES=[0x1826,0x1816,0x1818,0x180d,0x180a,0x180f,0xfff0,0xffe0,0xff00,0xffb0,0xffc0,0xffd0,0xffe5,0xfee0,0xfee7,0xae00,0xae30,0xfe00].map(full).concat([
