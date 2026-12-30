@@ -1,0 +1,38 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "pp": {
+      "rooms": {
+        "$code": {
+          ".read": "auth != null && (data.child('h').val() === auth.uid || data.child('g').val() === auth.uid)",
+          ".write": "auth != null && $code.matches(/^[0-9]{6}$/) && ((!newData.exists() && data.child('h').val() === auth.uid) || (newData.exists() && (!data.exists() || data.child('at').val() < now - 7200000) && newData.child('h').val() === auth.uid && newData.child('at').val() === now && !newData.child('g').exists()))",
+          "h": { ".validate": "newData.isString()" },
+          "at": { ".validate": "newData.isNumber()" },
+          "g": {
+            ".write": "auth != null && data.parent().child('h').exists() && data.parent().child('at').val() > now - 7200000 && ((newData.val() === auth.uid && (!data.exists() || data.val() === auth.uid)) || (!newData.exists() && data.val() === auth.uid))",
+            ".validate": "newData.isString()"
+          },
+          "hx": {
+            ".write": "auth != null && data.parent().child('h').val() === auth.uid",
+            "sdp": { ".validate": "newData.isString() && newData.val().length < 20000" },
+            "st": { ".validate": "newData.isString() && newData.val().length < 500" },
+            "ice": { "$id": { ".validate": "newData.isString() && newData.val().length < 2000" } },
+            "m": { "$id": { ".validate": "newData.isString() && newData.val().length < 500" } },
+            "$other": { ".validate": false }
+          },
+          "gx": {
+            ".write": "auth != null && data.parent().child('g').val() === auth.uid",
+            "j": { ".validate": "newData.isString() && newData.val().length < 40" },
+            "sdp": { ".validate": "newData.isString() && newData.val().length < 20000" },
+            "st": { ".validate": "newData.isString() && newData.val().length < 500" },
+            "ice": { "$id": { ".validate": "newData.isString() && newData.val().length < 2000" } },
+            "m": { "$id": { ".validate": "newData.isString() && newData.val().length < 500" } },
+            "$other": { ".validate": false }
+          },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}
